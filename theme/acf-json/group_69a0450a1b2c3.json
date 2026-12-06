@@ -229,7 +229,7 @@
                             "tabs": "visual",
                             "toolbar": "basic",
                             "media_upload": 0,
-                            "delay": 0,
+                            "delay": 1,
                             "parent_repeater": "field_69a0450a1b2ca"
                         }
                     ]

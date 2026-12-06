@@ -48,7 +48,7 @@ andstudio_display_block_preview_img($block);
                     <div style="grid-template-columns: repeat(<?php echo esc_attr($column_count) ?>, 1fr);" class="flex flex-col gap-6 md:grid md:gap-5">
                         <?php foreach ($row_items as $item) :
                             $text_color_class = $item['text_color'] === 'light' ? 'text-neutral-white' : 'text-neutral-black';
-                            $hex_color = Hex::fromString($item['color']);
+                            $hex_color = !empty($item['color']) ? Hex::fromString($item['color']) : null;
                             $is_white = $item['color'] === '#ffffff';
                             $pantone_color = $item['pantone_code'];
                             $rgb_override = $item['rgb_override'] ?? null;
@@ -57,19 +57,23 @@ andstudio_display_block_preview_img($block);
 
                             if ($rgb_override) {
                                 $rgb_display = $rgb_override;
-                            } else {
+                            } elseif ($hex_color) {
                                 $rgb_color = $hex_color->toRgb();
                                 $rgb_display = $rgb_color->red() . ', ' . $rgb_color->green() . ', ' . $rgb_color->blue();
+                            } else {
+                                $rgb_display = null;
                             }
 
                             if ($cmyk_override) {
                                 $cmyk_display = $cmyk_override;
-                            } else {
+                            } elseif ($hex_color) {
                                 $cmyk_color = $hex_color->toCmyk();
                                 $cmyk_display = round($cmyk_color->cyan() * 100) . ', ' .
                                     round($cmyk_color->magenta() * 100) . ', ' .
                                     round($cmyk_color->yellow() * 100) . ', ' .
                                     round($cmyk_color->key() * 100);
+                            } else {
+                                $cmyk_display = null;
                             }
                         ?>
 

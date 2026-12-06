@@ -50,10 +50,6 @@ export function introAnimation() {
 				},
 				'<1.5'
 			);
-
-		return () => {
-			// custom cleanup code here (runs when it STOPS matching)
-		};
 	});
 
 	mm.add('(max-width: 767px)', () => {
@@ -73,10 +69,6 @@ export function introAnimation() {
 			},
 			'<1.2'
 		);
-
-		return () => {
-			// custom cleanup code here (runs when it STOPS matching)
-		};
 	});
 }
 
@@ -86,14 +78,10 @@ export function floatingImagesEffect() {
 	const plane1 = document.querySelectorAll('[data-floating-plane="1"]'); // Fastest layer
 	const plane2 = document.querySelectorAll('[data-floating-plane="2"]'); // Medium layer
 
-	// Check if elements exist
-	if (!plane1 && !plane2) {
-		console.warn('Mouse follow elements not found');
-		return;
-	}
+	if (!plane1.length && !plane2.length) return;
 
 	// Animation variables
-	let requestAnimationFrameId = null;
+	let isAnimating = false;
 	let xForce = 0;
 	let yForce = 0;
 	const easing = 0.08;
@@ -109,8 +97,9 @@ export function floatingImagesEffect() {
 		yForce += movementY * speed;
 
 		// Start animation if not already running
-		if (requestAnimationFrameId == null) {
-			requestAnimationFrameId = requestAnimationFrame(animate);
+		if (!isAnimating) {
+			isAnimating = true;
+			requestAnimationFrame(animate);
 		}
 	};
 
@@ -136,11 +125,10 @@ export function floatingImagesEffect() {
 		if (Math.abs(yForce) < 0.01) yForce = 0;
 
 		// Continue animation if there's still movement
-		if (xForce != 0 || yForce != 0) {
+		if (xForce || yForce) {
 			requestAnimationFrame(animate);
 		} else {
-			cancelAnimationFrame(requestAnimationFrameId);
-			requestAnimationFrameId = null;
+			isAnimating = false;
 		}
 	};
 
@@ -238,8 +226,6 @@ export function heroScrollAnimation(container) {
 			scale: 0.92,
 			ease: 'linear',
 		});
-
-		return () => {};
 	});
 }
 
@@ -248,20 +234,27 @@ export function footerTextFit(container) {
 
 	if (!targets.length) return;
 
-	targets.forEach((target) => {
-		textFit(target, {
-			maxFontSize: 9999,
-			widthOnly: true,
+	function fit() {
+		targets.forEach((target) => {
+			textFit(target, {
+				maxFontSize: 9999,
+				widthOnly: true,
+			});
 		});
-	});
+	}
+	fit();
 
 	let resizeTimer;
-	window.addEventListener('resize', () => {
+	function onResize() {
+		// Page was removed by scroll transition
+		if (!container.isConnected) {
+			window.removeEventListener('resize', onResize);
+			return;
+		}
 		clearTimeout(resizeTimer);
-		resizeTimer = setTimeout(() => {
-			footerTextFit(container);
-		}, 250);
-	});
+		resizeTimer = setTimeout(fit, 250);
+	}
+	window.addEventListener('resize', onResize);
 }
 
 export function footerPin(container) {
@@ -291,31 +284,63 @@ export function footerPin(container) {
 export function horizontalScrollGallery(container) {
 	const scrollTracks = container.querySelectorAll('[data-scroll-gallery="track"]');
 
-	if (!scrollTracks) return;
+	if (!scrollTracks.length) return;
 
 	scrollTracks.forEach((track) => {
 		const galleryWrap = track.querySelector('[data-scroll-gallery="wrap"]');
 
+		function waitForImages() {
+			const images = galleryWrap.querySelectorAll('img');
+			const promises = Array.from(images).map((img) => {
+				if (img.complete) return Promise.resolve();
+				return new Promise((resolve) => {
+					img.addEventListener('load', resolve, { once: true });
+					img.addEventListener('error', resolve, { once: true });
+				});
+			});
+			return Promise.all(promises);
+		}
+
+		// Image widths follow the viewport height, so this has to be re-measured on every refresh (resize, zoom, devtools...)
+		const getScrollAmount = () => Math.max(0, galleryWrap.scrollWidth - track.offsetWidth);
+
 		let mm = gsap.matchMedia();
 
 		mm.add('(min-width: 768px)', () => {
-			const scrollAmount = galleryWrap.scrollWidth - track.offsetWidth;
+			let tl;
 
-			track.style.height = `${window.innerHeight + scrollAmount}px`;
+			function setup() {
+				tl = gsap.timeline({
+					scrollTrigger: {
+						trigger: track,
+						start: 'top top',
+						// Relative end keeps the distance exact even if measured while the hero content-wrap is still scaled
+						end: () => `+=${getScrollAmount()}`,
+						scrub: true,
+						invalidateOnRefresh: true,
+						// Runs before ScrollTrigger measures anything, so every trigger sees the updated track height
+						onRefreshInit: () => {
+							track.style.height = `${window.innerHeight + getScrollAmount()}px`;
+						},
+					},
+				});
 
-			let tl = gsap.timeline({
-				scrollTrigger: {
-					trigger: track,
-					start: 'top top',
-					end: 'bottom bottom',
-					scrub: true,
-				},
+				tl.to(galleryWrap, {
+					x: () => -getScrollAmount(),
+					ease: 'none',
+				});
+			}
+
+			waitForImages().then(() => {
+				setup();
+				ScrollTrigger.refresh();
 			});
 
-			tl.to(galleryWrap, {
-				x: -scrollAmount,
-			});
-			return () => {};
+			return () => {
+				if (tl) tl.scrollTrigger?.kill();
+				if (tl) tl.kill();
+				track.style.height = '';
+			};
 		});
 	});
 }

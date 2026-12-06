@@ -23,34 +23,38 @@ import {
 	horizontalScrollGallery,
 } from './modules/animations';
 import { menuAnimation, subpageMenuAnimation } from './modules/menu';
-import { block6Swiper, block13Swiper, block17Swiper, block23Swiper, block26Swiper, navigationSwiper, anchorSwiper } from './modules/swipers';
+import { block6Swiper, cardSwipers, block17Swiper, navigationSwiper, anchorSwiper } from './modules/swipers';
 import { navScrollTransition } from './modules/navScrollTransition';
+import gsap from 'gsap';
+
+// GSAP contexts of pages in the DOM: [current page, appended next page]
+const pageContexts = [];
 
 // These functions will be called again on pageLoaded event (scroll transition)
 function initPageLoaded(container = document.querySelector('[data-scroll-transition="content"]')) {
 	// Intro page for example
 	if (!container) return;
 
-	heroScrollAnimation(container);
-	block6Swiper(container);
-	block13Swiper(container);
-	block17Swiper(container);
-	block23Swiper(container);
-	block26Swiper(container);
-	footerTextFit(container);
-	footerPin(container);
-	horizontalScrollGallery(container);
-}
+	// Context collects the page's animations, ScrollTriggers and matchMedia so they can be killed when the page is removed
+	const ctx = gsap.context(() => {
+		heroScrollAnimation(container);
+		block6Swiper(container);
+		cardSwipers(container);
+		block17Swiper(container);
+		footerTextFit(container);
+		footerPin(container);
+		horizontalScrollGallery(container);
+		anchorSwiper(container);
 
-// These functions will be called when previous page is removed (scroll transition)
-function initPageSwitched() {
-	anchorSwiper();
+		// Swiper isn't GSAP, so destroy its instances manually when the page is removed
+		return () => container.querySelectorAll('[data-swiper]').forEach((el) => el.swiper?.destroy());
+	});
+	pageContexts.push(ctx);
 }
 
 document.addEventListener('DOMContentLoaded', () => {
 	smoothScroll();
 	initPageLoaded();
-	initPageSwitched();
 	initAlpineJS();
 	pageScrollTransition();
 	navScrollTransition();
@@ -69,6 +73,7 @@ document.addEventListener('pageLoaded', (e) => {
 	initPageLoaded(e.detail.newContent);
 });
 
-document.addEventListener('pageSwitched', (e) => {
-	initPageSwitched();
+// Kill animations and ScrollTriggers of the removed page
+document.addEventListener('pageSwitched', () => {
+	pageContexts.shift()?.revert();
 });

@@ -1,62 +1,55 @@
+// POST to admin-ajax.php, returns parsed JSON response
+async function postAjax(action, data) {
+	// Localized in functions.php
+	const { ajax_url, nonce } = window.andstudioAjaxData;
+
+	const formData = new FormData();
+	formData.append('action', action);
+	formData.append('nonce', nonce);
+	Object.entries(data).forEach(([key, value]) => formData.append(key, value));
+
+	const response = await fetch(ajax_url, {
+		method: 'POST',
+		body: formData,
+	});
+
+	if (!response.ok) {
+		throw new Error(`Response status: ${response.status}`);
+	}
+
+	return response.json();
+}
+
 export function ajaxPagePasswordForm() {
 	const form = document.querySelector('[data-page-password-form]');
 
 	if (!form) return;
 
-	const { ajax_url, nonce } = andstudioAjaxData;
-
-	const passwordFieldWrap = form.querySelector(
-		'[data-page-password-input-wrap]'
-	);
+	const passwordFieldWrap = form.querySelector('[data-page-password-input-wrap]');
 	const passwordField = form.querySelector('[name="page_password"]');
 	const pageID = form.querySelector('[name="page_id"]').value;
 
-	function showErrorState() {
-		passwordFieldWrap.classList.add('error');
-	}
-
-	function hideErrorState() {
+	passwordField.addEventListener('input', () => {
 		passwordFieldWrap.classList.remove('error');
-	}
+	});
 
-	async function sendAjaxRequest() {
-		const password = passwordField.value;
-
-		const formData = new FormData();
-
-		formData.append('action', 'andstudio_page_password_auth');
-		formData.append('password', password);
-		formData.append('nonce', nonce);
-		formData.append('page_id', pageID);
+	form.addEventListener('submit', async (e) => {
+		e.preventDefault();
 
 		try {
-			const response = await fetch(ajax_url, {
-				method: 'POST',
-				body: formData,
+			const data = await postAjax('andstudio_page_password_auth', {
+				password: passwordField.value,
+				page_id: pageID,
 			});
-
-			if (!response.ok) {
-				throw new Error(`Response status: ${response.status}`);
-			}
-			const data = await response.json();
 
 			if (data.success) {
 				window.location.reload();
 			} else {
-				// Show error state
-				showErrorState();
+				passwordFieldWrap.classList.add('error');
 			}
 		} catch (error) {
 			console.error(error.message);
 		}
-	}
-
-	passwordField.addEventListener('input', hideErrorState);
-
-	form.addEventListener('submit', (e) => {
-		e.preventDefault();
-
-		sendAjaxRequest();
 	});
 }
 
@@ -65,28 +58,11 @@ export function ajaxPageEntryCta() {
 
 	if (!entryBtn) return;
 
-	const { ajax_url, nonce } = andstudioAjaxData;
-
-	const pageID = entryBtn.dataset.introEnterBtn;
-
-	async function sendAjaxRequest() {
-		const formData = new FormData();
-
-		formData.append('action', 'andstudio_unprotected_page_entry_cookie');
-		formData.append('page_id', pageID);
-		formData.append('nonce', nonce);
-
+	entryBtn.addEventListener('click', async () => {
 		try {
-			const response = await fetch(ajax_url, {
-				method: 'POST',
-				body: formData,
+			const data = await postAjax('andstudio_unprotected_page_entry_cookie', {
+				page_id: entryBtn.dataset.introEnterBtn,
 			});
-
-			if (!response.ok) {
-				throw new Error(`Response status: ${response.status}`);
-			}
-
-			const data = await response.json();
 
 			if (data.success) {
 				window.location.reload();
@@ -94,7 +70,5 @@ export function ajaxPageEntryCta() {
 		} catch (error) {
 			console.error(error.message);
 		}
-	}
-
-	entryBtn.addEventListener('click', sendAjaxRequest);
+	});
 }

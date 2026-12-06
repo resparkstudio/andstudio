@@ -1,49 +1,73 @@
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
+const TITLE = '[data-header-nav-transition="main-title"]';
+const currentPath = () => window.location.pathname + window.location.search;
+
 export function pageScrollTransition() {
-	let lastNonHashUrl = window.location.pathname + window.location.search;
+	let lastPath = currentPath();
+
+	// Back/forward to another page (not just a hash): reload, since previous pages are no longer in the DOM
 	window.addEventListener('popstate', () => {
-		const currentNonHashUrl = window.location.pathname + window.location.search;
-		if (currentNonHashUrl !== lastNonHashUrl) {
-			window.location.reload();
-		}
-		lastNonHashUrl = currentNonHashUrl;
+		if (currentPath() !== lastPath) window.location.reload();
 	});
 
 	const content = document.querySelector('[data-scroll-transition="content"]');
 	if (!content) return;
 
 	// Append all content to this container
-	const transitionContainer = document.querySelector('[data-scroll-transition="container"]');
-	let newTitle = null;
-	let eventData = {
-		newDoc: null,
-		newContent: null,
-		parentPageChanged: null,
-	};
+	const transitionContainer = content.parentElement;
 
-	function removeOldContent(content) {
-		content.remove();
-		window.lenis.scrollTo(0, {
-			immediate: true,
-			lock: true,
-			force: true,
-		});
+	// Fetch next page and append its content below the current one
+	async function loadPage(url) {
+		const response = await fetch(url);
+		if (!response.ok) throw new Error(`Response status: ${response.status}`);
 
-		setTimeout(() => {
-			ScrollTrigger.refresh();
-		}, 20);
+		const newDoc = new DOMParser().parseFromString(await response.text(), 'text/html');
+		const newContent = newDoc.querySelector('[data-scroll-transition="content"]');
+		if (!newContent) throw new Error('Next container not found');
+
+		// Passed as detail of pageLoaded and pageSwitched events
+		const page = {
+			url,
+			title: newDoc.title,
+			newDoc,
+			newContent,
+			parentPageChanged: document.querySelector(TITLE)?.textContent.trim() !== newDoc.querySelector(TITLE)?.textContent.trim(),
+		};
+
+		transitionContainer.append(newContent);
+
+		// Safari doesn't (re)start loading videos parsed by DOMParser once they're moved into the page
+		newContent.querySelectorAll('video').forEach((video) => video.load());
+
+		// Re-init JS for new elements
+		document.dispatchEvent(new CustomEvent('pageLoaded', { detail: page }));
+
+		watchFooter(newContent);
+		return page;
 	}
 
-	function updateBrowserState(nextPageUrl) {
-		history.pushState({ url: nextPageUrl }, '', nextPageUrl);
-		document.title = newTitle;
+	// Old page's footer has scrolled out, so the new page is at the top of the viewport
+	function switchPage(oldContent, page) {
+		oldContent.remove();
+		window.lenis.scrollTo(0, { immediate: true, force: true });
+
+		history.pushState(null, '', page.url);
+		lastPath = currentPath();
+		document.title = page.title;
+
+		document.dispatchEvent(new CustomEvent('pageSwitched', { detail: page }));
+
+		// Re-measure once layout has settled without the old page
+		requestAnimationFrame(() => ScrollTrigger.refresh());
 	}
 
-	function createScrollTrigger(content) {
+	function watchFooter(content) {
 		const footer = content.querySelector('[data-next-page]');
 		if (!footer) return;
-		const nextPageUrl = footer.dataset.nextPage;
+
+		const url = footer.dataset.nextPage;
+		let nextPage;
 
 		ScrollTrigger.create({
 			trigger: footer,
@@ -51,63 +75,20 @@ export function pageScrollTransition() {
 			end: 'bottom top',
 			once: true,
 			onEnter: () => {
-				appendNextPage(nextPageUrl);
+				nextPage = loadPage(url);
 			},
-			onLeave: () => {
-				removeOldContent(content);
-				updateBrowserState(nextPageUrl);
-
-				// Dispatch custom event when old page is removed
-				const pageSwitched = new CustomEvent('pageSwitched', {
-					detail: eventData,
-				});
-				document.dispatchEvent(pageSwitched);
+			onLeave: async () => {
+				try {
+					// Fetch may still be running (slow network, fast scroll). Load now if onEnter was skipped.
+					switchPage(content, await (nextPage ?? loadPage(url)));
+				} catch (error) {
+					console.error(error.message);
+					// Fall back to a normal navigation instead of leaving an empty page
+					window.location.href = url;
+				}
 			},
 		});
 	}
 
-	async function appendNextPage(url) {
-		try {
-			const response = await fetch(url);
-			const html = await response.text();
-			const parser = new DOMParser();
-			const newDoc = parser.parseFromString(html, 'text/html');
-
-			const newContent = newDoc.querySelector('[data-scroll-transition="content"]');
-
-			if (!newContent) {
-				throw new Error('Next container not found');
-			}
-
-			// Set page title var for pageSwitched event handler
-			newTitle = newDoc.title;
-
-			// Compare old and new title elements to determine if title changed
-			const oldTitleElement = document.querySelector('[data-header-nav-transition="main-title"]');
-			const newTitleElement = newDoc.querySelector('[data-header-nav-transition="main-title"]');
-			const parentPageChanged = oldTitleElement?.textContent?.trim() !== newTitleElement?.textContent?.trim();
-
-			// Update event data
-			eventData.newDoc = newDoc;
-			eventData.newContent = newContent;
-			eventData.parentPageChanged = parentPageChanged;
-
-			// Append new content to container
-			transitionContainer.append(newContent);
-
-			// Dispatch event to re-init JS for new elements
-			const pageLoaded = new CustomEvent('pageLoaded', {
-				detail: eventData,
-			});
-			document.dispatchEvent(pageLoaded);
-
-			// Create scrollTrigger for new content
-			createScrollTrigger(newContent);
-		} catch (error) {
-			console.error(error.message);
-		}
-	}
-
-	// Create scrollTrigger on initial content
-	createScrollTrigger(content);
+	watchFooter(content);
 }

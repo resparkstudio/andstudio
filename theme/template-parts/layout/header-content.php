@@ -70,7 +70,7 @@ if ($parent_page_id) {
 
         <!-- Download dropdown -->
         <?php if (!empty($download_links)) : ?>
-            <div x-data='{"expanded" : false}' class="hidden md:block shrink-0 relative">
+            <div x-data='{"expanded" : false}' @click.outside="expanded = false" class="hidden md:block shrink-0 relative">
                 <button @click="expanded = !expanded" class="group flex items-center gap-3 p-4 bg-neutral-white rounded-lg text-body-s hover:bg-brand-primary hover:text-neutral-white transition-colors duration-200">
                     <?php _e('Download elements', 'andstudio') ?>
                     <svg class="w-5 h-5 text-brand-primary group-hover:text-neutral-white transition-colors duration-200" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -90,8 +90,8 @@ if ($parent_page_id) {
                                 'file' => $link['file']['url']
                             };
                         ?>
-                            <a class="group py-4 px-5.5 flex items-center gap-1 rounded-lg hover:bg-neutral-white transition-colors duration-200" href="<?php echo esc_url($download_url) ?>" target="_blank" download>
-                                <div class="hidden bg-brand-primary w-1.5 h-1.5 rounded-full group-hover:inline-block"></div>
+                            <a class="group py-4 px-5.5 flex items-center rounded-lg hover:bg-neutral-white transition-colors duration-200" href="<?php echo esc_url($download_url) ?>" target="_blank" download>
+                                <div class="shrink-0 bg-brand-primary w-0 h-1.5 mr-0 opacity-0 rounded-full transition-[width,margin,opacity] duration-200 group-hover:w-1.5 group-hover:mr-1 group-hover:opacity-100"></div>
                                 <?php echo esc_html($title) ?>
                             </a>
                         <?php endforeach ?>

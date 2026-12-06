@@ -37,16 +37,16 @@ if ($sub_pages_count >= 4) {
 }
 ?>
 
-<div data-submenu-animation="container" data-modal-parent-id="<?php echo esc_attr($page->ID) ?>" class="hidden fixed inset-0 z-30 items-end md:w-1/2 md:left-auto md:py-5 md:pr-18 md:pl-1">
+<div data-submenu-animation="container" data-modal-parent-id="<?php echo esc_attr($page->ID) ?>" class="hidden fixed inset-0 z-30 items-end md:pointer-events-none md:w-1/2 md:left-auto md:py-5 md:pr-18 md:pl-1">
     <div data-submenu-animation="overlay" class="absolute z-10 left-0 top-0 w-full h-full bg-neutral-black opacity-0 md:hidden"></div>
 
     <?php if ($modal_height_style) : ?>
         <div data-submenu-animation="modal"
             style="<?php echo $modal_height_style ?>"
-            class="h-[var(--mobile-h)] max-h-[90vh] translate-y-full w-full bg-neutral-grey-1 rounded-t-lg relative bottom-0 z-20 px-5 pt-5 pb-6 flex flex-col md:translate-0 md:rounded-xl md:h-full md:max-h-none md:p-6 md:bg-transparent md:opacity-0">
+            class="h-[var(--mobile-h)] max-h-[90vh] translate-y-full w-full bg-neutral-grey-1 rounded-t-lg relative bottom-0 z-20 px-5 pt-5 pb-6 flex flex-col md:pointer-events-auto md:translate-0 md:rounded-xl md:h-full md:max-h-none md:p-6 md:bg-transparent md:opacity-0">
         <?php else : ?>
             <div data-submenu-animation="modal"
-                class="translate-y-full w-full bg-neutral-grey-1 rounded-t-lg relative bottom-0 z-20 px-5 pt-5 pb-6 flex flex-col md:translate-0 md:rounded-xl md:h-full md:p-6 md:bg-transparent md:opacity-0">
+                class="translate-y-full w-full bg-neutral-grey-1 rounded-t-lg relative bottom-0 z-20 px-5 pt-5 pb-6 flex flex-col md:pointer-events-auto md:translate-0 md:rounded-xl md:h-full md:p-6 md:bg-transparent md:opacity-0">
             <?php endif ?>
 
             <button data-submenu-animation="close-btn" class="block mb-2.5 h-1.5 w-41 bg-neutral-grey-2 rounded-xs mx-auto md:hidden"></button>

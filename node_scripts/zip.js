@@ -90,6 +90,12 @@ if (slug) {
 	// the theme slug.
 	archive.directory(join(__dirname, '..', 'theme/'), slug);
 
+	// Include Composer vendor directory (production dependencies only).
+	const vendorPath = join(__dirname, '..', 'vendor/');
+	if (fs.existsSync(vendorPath)) {
+		archive.directory(vendorPath, `${slug}/vendor`);
+	}
+
 	// Finalize the archive.
 	archive.finalize();
 }

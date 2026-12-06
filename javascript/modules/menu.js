@@ -11,9 +11,33 @@ export function menuAnimation() {
 	const navLinks = modal.querySelectorAll('[data-menu-animation="nav-link"]');
 	const privacyWrap = modal.querySelector('[data-menu-animation="privacy-wrap"]');
 
+	let isOpen = false;
+
 	// Define timelines once
 	let openTl = gsap.timeline({ paused: true });
-	let closeTl = gsap.timeline({ paused: true });
+	let closeTl = gsap.timeline({
+		paused: true,
+		// Dispatch custom event when menu is completely closed
+		onComplete: () => document.dispatchEvent(new CustomEvent('menuClosed')),
+	});
+
+	// Close animation is the same on mobile and desktop
+	function buildCloseTl() {
+		closeTl
+			.clear()
+			.set(modal, { pointerEvents: 'none' })
+			.to(background, {
+				width: 0,
+				height: 0,
+				duration: 1,
+				ease: 'custom',
+			})
+			.to(overlay, { opacity: 0, duration: 0.15, ease: 'linear' }, '<')
+			.to(navLinks, { opacity: 0, duration: 0.2, ease: 'power1.out' }, '<')
+			.to(privacyWrap, { opacity: 0, duration: 0.2, ease: 'power1.out' }, '<')
+			.to(closeButtons, { opacity: 0, scale: 0.5, duration: 0.2, ease: 'power2.out' }, '<')
+			.set(modal, { display: 'none' });
+	}
 
 	let mm = gsap.matchMedia();
 
@@ -43,20 +67,7 @@ export function menuAnimation() {
 			.from(privacyWrap, { opacity: 0, duration: 0.8, ease: 'power1.out' }, '<0.3')
 			.from(closeButtons, { opacity: 0, scale: 0.5, duration: 0.4, ease: 'power2.out' }, '<');
 
-		closeTl
-			.clear()
-			.set(modal, { pointerEvents: 'none' })
-			.to(background, {
-				width: 0,
-				height: 0,
-				duration: 1,
-				ease: 'custom',
-			})
-			.to(overlay, { opacity: 0, duration: 0.15, ease: 'linear' }, '<')
-			.to(navLinks, { opacity: 0, duration: 0.2, ease: 'power1.out' }, '<')
-			.to(privacyWrap, { opacity: 0, duration: 0.2, ease: 'power1.out' }, '<')
-			.to(closeButtons, { opacity: 0, scale: 0.5, duration: 0.2, ease: 'power2.out' }, '<')
-			.set(modal, { display: 'none' });
+		buildCloseTl();
 	});
 
 	// Desktop animation
@@ -85,23 +96,11 @@ export function menuAnimation() {
 			)
 			.from(privacyWrap, { opacity: 0, duration: 0.8, ease: 'power1.out' }, '<0.3');
 
-		closeTl
-			.clear()
-			.set(modal, { pointerEvents: 'none' })
-			.to(background, {
-				width: 0,
-				height: 0,
-				duration: 1,
-				ease: 'custom',
-			})
-			.to(overlay, { opacity: 0, duration: 0.15, ease: 'linear' }, '<')
-			.to(navLinks, { opacity: 0, duration: 0.2, ease: 'power1.out' }, '<')
-			.to(privacyWrap, { opacity: 0, duration: 0.2, ease: 'power1.out' }, '<')
-			.to(closeButtons, { opacity: 0, scale: 0.5, duration: 0.2, ease: 'power2.out' }, '<')
-			.set(modal, { display: 'none' });
+		buildCloseTl();
 	});
 
 	function openMenu() {
+		isOpen = true;
 		if (closeTl.isActive()) closeTl.kill();
 		openTl.restart();
 
@@ -111,18 +110,13 @@ export function menuAnimation() {
 	}
 
 	function closeMenu() {
+		isOpen = false;
 		if (openTl.isActive()) openTl.kill();
 		closeTl.restart();
 
 		// Dispatch custom event when menu starts closing
 		const menuCloseEvent = new CustomEvent('menuClose');
 		document.dispatchEvent(menuCloseEvent);
-
-		// Dispatch custom event when menu is completely closed
-		closeTl.eventCallback('onComplete', () => {
-			const menuClosedEvent = new CustomEvent('menuClosed');
-			document.dispatchEvent(menuClosedEvent);
-		});
 	}
 
 	openButtons.forEach((button) => {
@@ -132,6 +126,11 @@ export function menuAnimation() {
 		button.addEventListener('click', closeMenu);
 	});
 	overlay.addEventListener('click', closeMenu);
+	document.addEventListener('keydown', (e) => {
+		if (e.key === 'Escape' && isOpen) {
+			closeMenu();
+		}
+	});
 }
 
 export function subpageMenuAnimation() {
@@ -144,9 +143,10 @@ export function subpageMenuAnimation() {
 	const desktopBackground = document.querySelector('[data-submenu-animation="desktop-background"]');
 
 	let openSubpageId = null; // Modal that should be closed when menu closes
-	let modalAnimationFunctions = {}; // Open and Close animation functions for each subpage modal
+	const modalAnimationFunctions = {}; // Open and Close animation functions for each subpage modal
 	let initiallyActiveLink = null; // Current page link
 	let submenuOpen = false;
+	let openActiveSubmenuCall = null; // Delayed submenu open on menu open
 
 	// Find the best matching link for a given URL
 	function findActiveLink(url = window.location.href) {
@@ -274,11 +274,6 @@ export function subpageMenuAnimation() {
 			}
 
 			modalAnimationFunctions[triggerId] = { showSubmenu, closeSubmenu };
-
-			return () => {
-				// Clear animations storage
-				modalAnimationFunctions = {};
-			};
 		});
 
 		// Desktop animation
@@ -292,7 +287,6 @@ export function subpageMenuAnimation() {
 
 				masterTl
 					.set(container, {
-						pointerEvents: 'auto',
 						display: 'flex',
 					})
 					.to(desktopBackground, {
@@ -331,9 +325,6 @@ export function subpageMenuAnimation() {
 				masterTl.clear();
 
 				masterTl
-					.set(container, {
-						pointerEvents: 'none',
-					})
 					.to(modal, {
 						opacity: 0,
 						ease: 'linear',
@@ -347,24 +338,15 @@ export function subpageMenuAnimation() {
 			}
 
 			modalAnimationFunctions[triggerId] = { showSubmenu, closeSubmenu };
-
-			return () => {
-				// Clear animations storage
-				modalAnimationFunctions = {};
-			};
 		});
 
 		// Mobile close
-		overlay.addEventListener('click', () => {
-			const { closeSubmenu } = modalAnimationFunctions[triggerId];
-			closeSubmenu();
+		function onClose() {
+			modalAnimationFunctions[triggerId].closeSubmenu();
 			resetActiveLink();
-		});
-		closeBtn.addEventListener('click', () => {
-			const { closeSubmenu } = modalAnimationFunctions[triggerId];
-			closeSubmenu();
-			resetActiveLink();
-		});
+		}
+		overlay.addEventListener('click', onClose);
+		closeBtn.addEventListener('click', onClose);
 	});
 
 	subpageTriggers.forEach((trigger) => {
@@ -372,25 +354,25 @@ export function subpageMenuAnimation() {
 
 		trigger.addEventListener('click', (e) => {
 			e.preventDefault();
-			const { showSubmenu } = modalAnimationFunctions[modalId];
 			// Temporary set as active link
 			changeActiveLink(trigger);
 
 			// Hide previously visible subpage content
 			if (openSubpageId) {
-				const { closeSubmenu } = modalAnimationFunctions[openSubpageId];
-				closeSubmenu();
+				modalAnimationFunctions[openSubpageId].closeSubmenu();
 			}
-			showSubmenu();
+			modalAnimationFunctions[modalId].showSubmenu();
 			openSubpageId = modalId;
 		});
 	});
 
 	// Close any open subpage modal when main menu closes
 	document.addEventListener('menuClose', () => {
+		// Menu closed before the active submenu got to open
+		openActiveSubmenuCall?.kill();
+
 		if (openSubpageId) {
-			const { closeSubmenu } = modalAnimationFunctions[openSubpageId];
-			closeSubmenu();
+			modalAnimationFunctions[openSubpageId].closeSubmenu();
 			submenuOpen = false;
 
 			gsap.set(desktopBackground, {
@@ -421,16 +403,15 @@ export function subpageMenuAnimation() {
 		const activeModalId = initiallyActiveLink.dataset.modalId;
 		if (!activeModalId) return;
 
-		const { showSubmenu } = modalAnimationFunctions[activeModalId];
-		setTimeout(() => {
-			showSubmenu();
+		// Wait for main menu to open
+		openActiveSubmenuCall = gsap.delayedCall(0.6, () => {
+			modalAnimationFunctions[activeModalId].showSubmenu();
 			openSubpageId = activeModalId;
-		}, 600);
+		});
 	});
 
 	// Change active nav link on page change
 	document.addEventListener('pageSwitched', (e) => {
-		const newUrl = e.detail.newUrl || window.location.href;
-		setActiveLink(newUrl);
+		setActiveLink(e.detail.url);
 	});
 }

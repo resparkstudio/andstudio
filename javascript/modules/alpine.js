@@ -8,13 +8,16 @@ export function initAlpineJS() {
 
 	Alpine.data('copyColor', () => ({
 		copied: false,
+		copiedTimer: null,
 
 		copy(colorCode) {
 			// Copy the text inside the text field
 			navigator.clipboard.writeText(colorCode);
-			this.copied = !this.copied;
+			this.copied = true;
 
-			setTimeout(() => {
+			// Restart timer on repeated clicks
+			clearTimeout(this.copiedTimer);
+			this.copiedTimer = setTimeout(() => {
 				this.copied = false;
 			}, 2000);
 		},

@@ -10,6 +10,7 @@ export class NavigationSwiper {
 		this.swiperSlides = this.swiperContainer.querySelectorAll('[data-nav-slider="item"]');
 		this.prevButton = this.swiperContainer.querySelector('.swiper-button-prev');
 		this.nextButton = this.swiperContainer.querySelector('.swiper-button-next');
+		this.gap = parseFloat(getComputedStyle(this.swiperWrap).columnGap) || 0;
 
 		// Target values for animations (used to calculate nav state before animations complete)
 		this.targetScrollPosition = null;
@@ -22,15 +23,25 @@ export class NavigationSwiper {
 		this.initNavButtons();
 		this.adjustWidth();
 
-		window.addEventListener('resize', () => {
+		const onResize = () => {
+			// Nav was replaced or its page removed (scroll transition)
+			if (!this.swiperWrap.isConnected) {
+				window.removeEventListener('resize', onResize);
+				return;
+			}
+
+			// Nav can be empty (pages without sub-pages)
+			if (!this.swiperSlides.length) return;
+
 			this.scrollToSlide(this.activeIndex);
 
 			if (this.isOverflowing()) {
 				this.showNavButtons();
-			} else if (!this.isOverflowing() && this.swiperSlides.length <= this.visibleCount) {
+			} else if (this.swiperSlides.length <= this.visibleCount) {
 				this.hideNavButtons();
 			}
-		});
+		};
+		window.addEventListener('resize', onResize);
 
 		// Disable touchpad scrolling
 		this.swiperWrap.addEventListener(
@@ -82,28 +93,25 @@ export class NavigationSwiper {
 	}
 
 	changeSlide() {
-		const animationDuration = 0.6;
-
 		// Calculate and store target scroll position
 		this.targetScrollPosition = 0;
 		for (let i = 0; i < this.activeIndex; i++) {
-			this.targetScrollPosition += this.swiperSlides[i].offsetWidth + 32; // Add slide width + gap
+			this.targetScrollPosition += this.swiperSlides[i].offsetWidth + this.gap;
 		}
 
 		// Go to scroll position
 		gsap.to(this.swiperWrap, {
 			scrollLeft: this.targetScrollPosition,
-			duration: animationDuration,
+			duration: 0.6,
 			ease: 'custom',
+			overwrite: 'auto', // Kill unfinished scroll tween (fast clicks, resize)
 		});
 
 		// At the same time adjust width
-		this.adjustWidth(false);
+		this.adjustWidth();
 	}
 
-	adjustWidth(instant = false) {
-		const animationDuration = instant ? 0 : 0.6;
-
+	adjustWidth() {
 		// Calculate width of visible slides
 		let swiperWidth = 0;
 		for (let i = this.activeIndex; i < this.activeIndex + this.visibleCount && i < this.swiperSlides.length; i++) {
@@ -111,7 +119,7 @@ export class NavigationSwiper {
 		}
 
 		// Add spacing between slides (additionally adding 2px to width for buffer)
-		swiperWidth += (Math.min(this.visibleCount, this.swiperSlides.length) - 1) * 32 + 2;
+		swiperWidth += (Math.min(this.visibleCount, this.swiperSlides.length) - 1) * this.gap + 2;
 
 		const maxSwiperWidth = this.calculateMaxWidth();
 
@@ -123,8 +131,9 @@ export class NavigationSwiper {
 
 		gsap.to(this.swiperWrap, {
 			width: this.targetFinalWidth,
-			duration: animationDuration,
+			duration: 0.6,
 			ease: 'custom',
+			overwrite: 'auto', // Kill unfinished width tween (fast clicks, resize)
 		});
 	}
 
@@ -140,6 +149,8 @@ export class NavigationSwiper {
 	scrollToSlide(index) {
 		// Check if slide is before visible area
 		const slide = this.swiperSlides[index];
+
+		if (!slide) return;
 
 		const containerRect = this.swiperWrap.getBoundingClientRect();
 		const slideRect = slide.getBoundingClientRect();
@@ -158,7 +169,7 @@ export class NavigationSwiper {
 			// Count backwards, respecting both visibleCount and maxSwiperWidth
 			while (slideIndex >= 0 && slidesCount < this.visibleCount) {
 				const slideWidth = this.swiperSlides[slideIndex].offsetWidth;
-				const gap = slidesCount > 0 ? 32 : 0;
+				const gap = slidesCount > 0 ? this.gap : 0;
 
 				if (accumulatedWidth + slideWidth + gap > maxSwiperWidth) {
 					break;

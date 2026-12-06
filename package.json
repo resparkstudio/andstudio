@@ -24,7 +24,8 @@
 		"production": "run-p \"production:**\"",
 		"prod": "npm run production",
 		"zip": "node node_scripts/zip.js andstudio",
-		"bundle": "run-s production zip"
+		"bundle": "run-s production zip",
+		"bundle:prod": "composer install --no-dev --working-dir=. && run-s production zip"
 	},
 	"devDependencies": {
 		"@_tw/typography": "^0.5.18",

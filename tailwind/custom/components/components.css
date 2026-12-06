@@ -17,4 +17,9 @@
 
 .andstudio-wysiwyg-container {
 	@apply flex flex-col gap-2;
+
+	a {
+		@apply underline;
+		color: var(--color-brand-primary);
+	}
 }

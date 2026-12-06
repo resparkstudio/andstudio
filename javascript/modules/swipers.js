@@ -10,54 +10,27 @@ export function block6Swiper(container) {
 
 	if (!swiperTargets.length) return;
 
-	let swiperInstances = [];
-	const mobileBreakpoint = 768;
+	// Swiper on mobile only (desktop uses grid layout). Runs only when breakpoint is crossed.
+	gsap.matchMedia().add('(max-width: 767px)', () => {
+		const swipers = Array.from(
+			swiperTargets,
+			(target) =>
+				new Swiper(target, {
+					slidesPerView: 1.15,
+					spaceBetween: 12,
+				})
+		);
 
-	function initSwipers() {
-		swiperTargets.forEach((target) => {
-			const swiper = new Swiper(target, {
-				slidesPerView: 1.15,
-				spaceBetween: 12,
-				breakpoints: {
-					768: {
-						enabled: false, // Disable swiper on desktop
-					},
-				},
-			});
-
-			swiperInstances.push(swiper);
-		});
-	}
-	function destroySwipers() {
-		swiperInstances.forEach((swiperInstance) => {
-			swiperInstance.destroy(true, true);
-			swiperInstances = [];
-		});
-	}
-
-	function breakpointHandler() {
-		if (window.innerWidth > mobileBreakpoint) {
-			destroySwipers();
-		} else if (window.innerWidth <= mobileBreakpoint) {
-			initSwipers();
-		}
-	}
-
-	// Initialize or not on initial page load
-	breakpointHandler();
-
-	window.addEventListener('resize', () => {
-		breakpointHandler();
+		return () => swipers.forEach((swiper) => swiper.destroy(true, true));
 	});
 }
 
-export function block13Swiper(container) {
-	const swiperTargets = container.querySelectorAll('[data-swiper="block-13"]');
-
-	if (!swiperTargets.length) return;
+// Blocks 13, 23 and 26 share the same mobile card swiper
+export function cardSwipers(container) {
+	const swiperTargets = container.querySelectorAll('[data-swiper="block-13"], [data-swiper="block-23"], [data-swiper="block-26"]');
 
 	swiperTargets.forEach((target) => {
-		const swiper = new Swiper(target, {
+		new Swiper(target, {
 			slidesPerView: 1.05,
 			spaceBetween: 12,
 		});
@@ -106,31 +79,7 @@ export function block17Swiper(container) {
 	});
 }
 
-export function block23Swiper(container) {
-	const swiperTargets = container.querySelectorAll('[data-swiper="block-23"]');
-
-	if (!swiperTargets.length) return;
-
-	swiperTargets.forEach((target) => {
-		const swiper = new Swiper(target, {
-			slidesPerView: 1.05,
-			spaceBetween: 12,
-		});
-	});
-}
-
-export function block26Swiper(container) {
-	const swiperTargets = container.querySelectorAll('[data-swiper="block-26"]');
-
-	if (!swiperTargets.length) return;
-
-	swiperTargets.forEach((target) => {
-		const swiper = new Swiper(target, {
-			slidesPerView: 1.05,
-			spaceBetween: 12,
-		});
-	});
-}
+let navPageSwitchHandler;
 
 export function navigationSwiper() {
 	const navSwiperTarget = document.querySelector('[data-nav-slider-target="nav"]');
@@ -138,7 +87,6 @@ export function navigationSwiper() {
 
 	// 1. Init custom swiper
 	const navSwiper = new NavigationSwiper(navSwiperTarget, 5);
-	window.activeNavSwiperInstance = navSwiper;
 
 	if (navSwiper.swiperSlides.length) {
 		gsap.from(navSwiper.swiperSlides, {
@@ -190,23 +138,21 @@ export function navigationSwiper() {
 	}
 	setCurrentLink();
 
-	// Remove old event listener before adding a new one
-	if (window.activeNavPageSwitchHandler) {
-		document.removeEventListener('pageSwitched', window.activeNavPageSwitchHandler);
-	}
+	// Remove previous instance's listener before adding a new one
+	document.removeEventListener('pageSwitched', navPageSwitchHandler);
 
-	// Store the handler reference on window
-	window.activeNavPageSwitchHandler = (e) => {
+	navPageSwitchHandler = (e) => {
+		// Nav will be replaced and re-initialized by navScrollTransition
 		if (e.detail.parentPageChanged) return;
 		setCurrentLink();
 	};
 
-	document.addEventListener('pageSwitched', window.activeNavPageSwitchHandler);
+	document.addEventListener('pageSwitched', navPageSwitchHandler);
 }
 
-export function anchorSwiper() {
-	const navSwiperTarget = document.querySelector('[data-nav-slider-target="anchor"]');
-	const sectionsWrap = document.querySelector('[data-hero-scroll="content-wrap"]');
+export function anchorSwiper(container) {
+	const navSwiperTarget = container.querySelector('[data-nav-slider-target="anchor"]');
+	const sectionsWrap = container.querySelector('[data-hero-scroll="content-wrap"]');
 
 	if (!navSwiperTarget || !sectionsWrap) return;
 
@@ -251,7 +197,7 @@ export function anchorSwiper() {
 		scrollTrigger: {
 			trigger: sectionsWrap,
 			start: 'top top',
-			endTrigger: 'footer',
+			endTrigger: container.querySelector('footer'),
 			end: 'top bottom',
 			toggleActions: 'play reverse play none',
 		},
